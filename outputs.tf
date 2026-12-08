@@ -1,14 +1,14 @@
 
 output "vpc_id" {
-  value = aws_vpc.honeypot.id
+  value = module.network.vpc_id
 }
 
 output "public_subnet_id" {
-  value = aws_subnet.public.id
+  value = module.network.public_subnet_id
 }
 
 output "security_group_id" {
-  value = aws_security_group.honeypot.id
+  value = module.security_group.security_group_id
 }
 
 output "ubuntu_ami_id" {

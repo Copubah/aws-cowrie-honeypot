@@ -1,4 +1,3 @@
-
 terraform {
   required_version = ">= 1.5.0"
 
@@ -14,98 +13,47 @@ provider "aws" {
   region = var.aws_region
 }
 
-# Default availability zone
-data "aws_availability_zones" "available" {
-  state = "available"
+module "network" {
+  source       = "./modules/network"
+  project_name = var.project_name
 }
 
-# VPC
-resource "aws_vpc" "honeypot" {
-  cidr_block           = "10.0.0.0/16"
-  enable_dns_support   = true
-  enable_dns_hostnames = true
-
-  tags = {
-    Name = "${var.project_name}-vpc"
-  }
+module "security_group" {
+  source           = "./modules/security_group"
+  project_name     = var.project_name
+  vpc_id           = module.network.vpc_id
+  allowed_ssh_cidr = var.allowed_ssh_cidr
 }
 
-# Public subnet
-resource "aws_subnet" "public" {
-  vpc_id                  = aws_vpc.honeypot.id
-  cidr_block              = "10.0.1.0/24"
-  availability_zone       = data.aws_availability_zones.available.names[0]
-  map_public_ip_on_launch = true
-
-  tags = {
-    Name = "${var.project_name}-public-subnet"
-  }
+# Keep existing state addresses attached to the resources after the refactor.
+moved {
+  from = aws_vpc.honeypot
+  to   = module.network.aws_vpc.honeypot
 }
 
-# Internet gateway
-resource "aws_internet_gateway" "igw" {
-  vpc_id = aws_vpc.honeypot.id
-
-  tags = {
-    Name = "${var.project_name}-igw"
-  }
+moved {
+  from = aws_subnet.public
+  to   = module.network.aws_subnet.public
 }
 
-# Public route table
-resource "aws_route_table" "public" {
-  vpc_id = aws_vpc.honeypot.id
-
-  route {
-    cidr_block = "0.0.0.0/0"
-    gateway_id = aws_internet_gateway.igw.id
-  }
-
-  tags = {
-    Name = "${var.project_name}-public-rt"
-  }
+moved {
+  from = aws_internet_gateway.igw
+  to   = module.network.aws_internet_gateway.igw
 }
 
-resource "aws_route_table_association" "public" {
-  subnet_id      = aws_subnet.public.id
-  route_table_id = aws_route_table.public.id
+moved {
+  from = aws_route_table.public
+  to   = module.network.aws_route_table.public
 }
 
-# Security group
-resource "aws_security_group" "honeypot" {
-  name        = "${var.project_name}-sg"
-  description = "Isolated Cowrie honeypot access"
-  vpc_id      = aws_vpc.honeypot.id
+moved {
+  from = aws_route_table_association.public
+  to   = module.network.aws_route_table_association.public
+}
 
-  # Public honeypot port
-  ingress {
-    description = "Cowrie SSH honeypot"
-    from_port   = 2222
-    to_port     = 2222
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  # Restricted management access
-  ingress {
-    description = "Administrative SSH"
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = [var.allowed_ssh_cidr]
-  }
-
-  # Temporary outbound allowance for installation.
-  # We will harden egress before exposing the honeypot.
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  tags = {
-    Name = "${var.project_name}-sg"
-  }
+moved {
+  from = aws_security_group.honeypot
+  to   = module.security_group.aws_security_group.honeypot
 }
 
 # Ubuntu 24.04 AMI
