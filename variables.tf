@@ -16,8 +16,3 @@ variable "instance_type" {
   type        = string
   default     = "t3.micro"
 }
-
-variable "allowed_ssh_cidr" {
-  description = "Your public IP address for management SSH"
-  type        = string
-}

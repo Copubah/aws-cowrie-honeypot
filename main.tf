@@ -1,59 +1,53 @@
-terraform {
-  required_version = ">= 1.5.0"
-
-  required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = "~> 6.0"
-    }
-  }
-}
-
-provider "aws" {
-  region = var.aws_region
-}
-
-module "network" {
-  source       = "./modules/network"
+module "networking" {
+  source       = "./modules/networking"
   project_name = var.project_name
 }
 
-module "security_group" {
-  source           = "./modules/security_group"
-  project_name     = var.project_name
-  vpc_id           = module.network.vpc_id
-  allowed_ssh_cidr = var.allowed_ssh_cidr
+module "security" {
+  source       = "./modules/security"
+  project_name = var.project_name
+  vpc_id       = module.networking.vpc_id
 }
 
 # Keep existing state addresses attached to the resources after the refactor.
 moved {
   from = aws_vpc.honeypot
-  to   = module.network.aws_vpc.honeypot
+  to   = module.networking.aws_vpc.honeypot
 }
 
 moved {
   from = aws_subnet.public
-  to   = module.network.aws_subnet.public
+  to   = module.networking.aws_subnet.public
 }
 
 moved {
   from = aws_internet_gateway.igw
-  to   = module.network.aws_internet_gateway.igw
+  to   = module.networking.aws_internet_gateway.igw
 }
 
 moved {
   from = aws_route_table.public
-  to   = module.network.aws_route_table.public
+  to   = module.networking.aws_route_table.public
 }
 
 moved {
   from = aws_route_table_association.public
-  to   = module.network.aws_route_table_association.public
+  to   = module.networking.aws_route_table_association.public
 }
 
 moved {
   from = aws_security_group.honeypot
-  to   = module.security_group.aws_security_group.honeypot
+  to   = module.security.aws_security_group.honeypot
+}
+
+moved {
+  from = module.network
+  to   = module.networking
+}
+
+moved {
+  from = module.security_group
+  to   = module.security
 }
 
 # Ubuntu 24.04 AMI
@@ -70,4 +64,15 @@ data "aws_ami" "ubuntu" {
     name   = "virtualization-type"
     values = ["hvm"]
   }
+}
+
+module "compute" {
+  source            = "./modules/compute"
+  project_name      = var.project_name
+  instance_type     = var.instance_type
+  ami_id            = data.aws_ami.ubuntu.id
+  subnet_id         = module.networking.public_subnet_id
+  security_group_id = module.security.security_group_id
+  instance_profile  = module.security.instance_profile_name
+  user_data_path    = "${path.root}/scripts/user_data.sh"
 }
