@@ -16,3 +16,9 @@ variable "instance_type" {
   type        = string
   default     = "t3.micro"
 }
+
+variable "alert_email" {
+  description = "Optional email address for Cowrie and EC2 CloudWatch alarms"
+  type        = string
+  default     = ""
+}

@@ -33,6 +33,11 @@ variable "user_data_path" {
   type        = string
 }
 
+variable "cowrie_log_group_name" {
+  description = "CloudWatch Logs group receiving Cowrie JSON events"
+  type        = string
+}
+
 variable "root_volume_size" {
   description = "Encrypted root volume size in GiB"
   type        = number

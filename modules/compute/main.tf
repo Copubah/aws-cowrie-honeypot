@@ -5,8 +5,8 @@ resource "aws_instance" "honeypot" {
   vpc_security_group_ids      = [var.security_group_id]
   iam_instance_profile        = var.instance_profile
   associate_public_ip_address = true
-  user_data                   = file(var.user_data_path)
-  user_data_replace_on_change = true
+  user_data                   = templatefile(var.user_data_path, { cowrie_log_group_name = var.cowrie_log_group_name })
+  user_data_replace_on_change = false
 
   metadata_options {
     http_endpoint               = "enabled"

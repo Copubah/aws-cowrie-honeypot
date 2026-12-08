@@ -21,6 +21,6 @@ output "instance_id" {
 }
 
 output "honeypot_public_ip" {
-  description = "Public IPv4 address for Cowrie SSH on port 2222"
+  description = "Public IPv4 address for Cowrie SSH on port 22"
   value       = module.compute.public_ip
 }

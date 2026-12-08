@@ -4,9 +4,10 @@ module "networking" {
 }
 
 module "security" {
-  source       = "./modules/security"
-  project_name = var.project_name
-  vpc_id       = module.networking.vpc_id
+  source        = "./modules/security"
+  project_name  = var.project_name
+  vpc_id        = module.networking.vpc_id
+  log_group_arn = "arn:aws:logs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:log-group:/aws/cowrie/${var.project_name}"
 }
 
 # Keep existing state addresses attached to the resources after the refactor.
@@ -66,13 +67,23 @@ data "aws_ami" "ubuntu" {
   }
 }
 
+data "aws_caller_identity" "current" {}
+
 module "compute" {
-  source            = "./modules/compute"
-  project_name      = var.project_name
-  instance_type     = var.instance_type
-  ami_id            = data.aws_ami.ubuntu.id
-  subnet_id         = module.networking.public_subnet_id
-  security_group_id = module.security.security_group_id
-  instance_profile  = module.security.instance_profile_name
-  user_data_path    = "${path.root}/scripts/user_data.sh"
+  source                = "./modules/compute"
+  project_name          = var.project_name
+  instance_type         = var.instance_type
+  ami_id                = data.aws_ami.ubuntu.id
+  subnet_id             = module.networking.public_subnet_id
+  security_group_id     = module.security.security_group_id
+  instance_profile      = module.security.instance_profile_name
+  user_data_path        = "${path.root}/scripts/user_data.sh"
+  cowrie_log_group_name = module.monitoring.log_group_name
+}
+
+module "monitoring" {
+  source       = "./modules/monitoring"
+  project_name = var.project_name
+  instance_id  = module.compute.instance_id
+  alert_email  = var.alert_email
 }
