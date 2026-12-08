@@ -153,7 +153,36 @@ ssh -o PreferredAuthentications=password \
 
 Cowrie presents a simulated shell. Try harmless commands such as `whoami`, `uname -a`, `ls`, or `cat /etc/passwd`; these commands should be interpreted by Cowrie and recorded in Cowrie's event log, not executed on the Ubuntu host.
 
-The first SSH connection displays a host-key prompt. The key changes when the endpoint changes from Ubuntu SSH to Cowrie. Verify a new fingerprint against the Cowrie host key visible from the instance through SSM before accepting a changed key.
+The SSH host key changed when the endpoint switched from Ubuntu SSH to Cowrie. Remove the old local `known_hosts` entry, then compare the scanned key fingerprint with the Cowrie key verified through SSM before connecting:
+
+```bash
+ssh-keygen -R <honeypot-public-ip>
+ssh-keyscan -t ed25519 <honeypot-public-ip> 2>/dev/null | ssh-keygen -lf -
+```
+
+### Live test results
+
+Verified on 2026-12-08 against the EC2 instance supplied for this project:
+
+| Check | Result |
+| --- | --- |
+| EC2 state and AWS status checks | Passed |
+| SSM registration | Online |
+| VPC route and public subnet | Internet Gateway route present; subnet maps public IPv4 |
+| Security group | Inbound TCP 22 only; outbound TCP 80 and 443 |
+| IMDSv2 and EBS encryption | Required and enabled |
+| Host SSH service and socket | Inactive and masked |
+| Cowrie container | Running as UID/GID 999, restart policy `unless-stopped`, all capabilities dropped |
+| Docker listener mapping | Host TCP 22 to container TCP 2222 |
+| Synthetic password authentication | Accepted by Cowrie |
+| Synthetic public-key authentication | Rejected by Cowrie |
+| Harmless simulated commands | `whoami` and `uname -a` returned Cowrie output and were logged |
+| Event metadata | Authentication events included timestamps and source IP fields |
+| Persistent event data | JSON events remained available after container recreation |
+| Current Cowrie ED25519 host key | `SHA256:aNwx3Aw9xj017gSj0cPg6G1qJ6Qiv2m2AMjv4XmisnQ` |
+| CloudWatch log group | Not present; monitoring has not been applied |
+
+The automated script run reported 17 passes, zero failures, and one warning for the missing CloudWatch log group. `terraform fmt -check -recursive`, shell syntax checks, and `terraform validate` passed. The read-only plan proposed eight resources to add and one in-place EC2 update, with zero destroys. Terraform apply was not run.
 
 ## Administration and log analysis
 
